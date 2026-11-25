@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bulk Reports - Maintenance Dashboard</title>
+    <style>
+        :root {
+            --bg-dark: #0f1710; --card-bg: #1a241b; --border-color: #2d3d2f;
+            --text-main: #e0e7e1; --text-dim: #94a395; --accent-green: #4ade80;
+            --accent-hover: #22c55e; --input-bg: #243025; --danger: #f87171; --warn: #fbbf24;
+            --shadow: 0 4px 20px rgba(0,0,0,0.4);
+        }
+        [data-theme="light"] {
+            --bg-dark: #f4f7f5; --card-bg: #ffffff; --border-color: #d1d9d2;
+            --text-main: #1b2e1d; --text-dim: #5c705e; --accent-green: #2d7a44;
+            --accent-hover: #1e522e; --input-bg: #f9fbf9; --danger: #b91c1c; --warn: #a16207;
+            --shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+        body { background: var(--bg-dark); color: var(--text-main); font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+               margin: 0; padding: 40px 20px; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 1000px; }
+        .header-flex { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; gap: 12px; }
+        h2 { color: var(--accent-green); margin: 0; font-weight: 800; }
+        h3 { border-left: 4px solid var(--accent-green); padding-left: 15px; margin: 0 0 20px; font-size: 1rem;
+             color: var(--accent-green); text-transform: uppercase; letter-spacing: 1.5px; }
+        a.nav, #theme-toggle { padding: 8px 16px; background: var(--card-bg); border: 1px solid var(--border-color);
+             color: var(--text-main); border-radius: 30px; cursor: pointer; font-size: 0.75rem; text-transform: uppercase;
+             letter-spacing: 1px; text-decoration: none; }
+        a.nav:hover, #theme-toggle:hover { border-color: var(--accent-green); }
+        section { background: var(--card-bg); border: 1px solid var(--border-color); padding: 25px; border-radius: 12px;
+                  margin-bottom: 25px; box-shadow: var(--shadow); }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; }
+        label { display: block; margin-bottom: 8px; font-size: 0.8rem; color: var(--text-dim); font-weight: 600; }
+        input, select { width: 100%; padding: 10px; background: var(--input-bg); border: 1px solid var(--border-color);
+                        border-radius: 6px; color: var(--text-main); box-sizing: border-box; font-size: 0.9rem; }
+        input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent-green); }
+        input:focus, select:focus { outline: none; border-color: var(--accent-green); }
+        table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+        th { text-align: left; color: var(--text-dim); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;
+             padding: 8px 6px; border-bottom: 1px solid var(--border-color); }
+        td { padding: 8px 6px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
+        td input { padding: 7px; }
+        .dim { color: var(--text-dim); font-size: 0.8rem; }
+        .note { color: var(--text-dim); font-size: 0.82rem; line-height: 1.5; margin: 14px 0 0; }
+        button.primary { width: 100%; padding: 16px; background: var(--accent-green); color: #052e16; border: none;
+                         border-radius: 8px; font-weight: 800; font-size: 1rem; cursor: pointer; }
+        button.primary:hover { background: var(--accent-hover); }
+        button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+        .st-queued { color: var(--text-dim); } .st-running { color: var(--warn); }
+        .st-ok { color: var(--accent-green); } .st-error { color: var(--danger); }
+        .bar { height: 8px; background: var(--input-bg); border-radius: 4px; overflow: hidden; margin: 10px 0 18px; }
+        .bar > div { height: 100%; width: 0; background: var(--accent-green); transition: width .3s; }
+        #error { color: var(--danger); margin-top: 12px; min-height: 1em; font-size: 0.85rem; }
+        .empty { color: var(--text-dim); padding: 20px 0; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header-flex">
+        <h2>BULK REPORTS</h2>
+        <div style="display:flex; gap:10px">
+            <a class="nav" href="/">Single report</a>
+            <button id="theme-toggle">Toggle Light Mode</button>
+        </div>
+    </div>
+
+    <section>
+        <h3>Batch Settings</h3>
+        <div class="form-grid">
+            <div><label>Reporting Period *</label><input id="period" placeholder="e.g. November 2026"></div>
+            <div><label>Prepared By (optional override)</label><input id="prepared_by" placeholder="Keep each site's saved value"></div>
+            <div><label>Format</label>
+                <select id="download_type"><option value="docx">DOCX</option><option value="pdf">PDF</option></select>
+            </div>
+        </div>
+        <p class="note">
+            Only sites that already have saved data appear here (generate a site once from the single-report form to add it).
+            Each report uses the site's saved client details and task estimates, last report's values as "Previous",
+            and fresh PageSpeed, broken-link, SSL and security checks. Actual hours default to the estimates and every task
+            is marked Completed. Sessions and DB size can't be fetched automatically. Type them below, or the report shows N/A.
+        </p>
+    </section>
+
+    <section>
+        <h3>Saved Sites</h3>
+        {% if sites %}
+        <table>
+            <thead><tr>
+                <th><input type="checkbox" id="all" title="Select all"></th>
+                <th>Site</th><th>Client</th><th>Last period</th>
+                <th>Sessions (current)</th><th>DB size MB (current)</th>
+            </tr></thead>
+            <tbody>
+            {% for s in sites %}
+            <tr data-host="{{ s.host }}">
+                <td><input type="checkbox" class="pick"></td>
+                <td>{{ s.host }}</td>
+                <td>{{ s.client or "-" }}</td>
+                <td class="dim">{{ s.period or "-" }}</td>
+                <td><input class="sessions" placeholder="last: {{ s.sessions or 'N/A' }}"></td>
+                <td><input class="db" placeholder="last: {{ s.db or 'N/A' }}"></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty">No saved sites yet. Generate one report per site from the <a href="/" style="color:var(--accent-green)">single-report form</a> first.</div>
+        {% endif %}
+    </section>
+
+    <section style="border: 2px solid var(--accent-green);">
+        <button class="primary" id="start" {% if not sites %}disabled{% endif %}>GENERATE SELECTED REPORTS</button>
+        <div id="error"></div>
+        <div id="progress" style="display:none">
+            <div class="bar"><div id="bar"></div></div>
+            <table><tbody id="items"></tbody></table>
+            <div style="margin-top:18px; display:none" id="dl-wrap">
+                <a id="dl" class="nav" style="display:inline-block; padding:12px 22px">Download ZIP</a>
+            </div>
+        </div>
+    </section>
+</div>
+
+<script>
+    const themeBtn = document.getElementById("theme-toggle");
+    themeBtn.addEventListener("click", () => {
+        const isLight = document.documentElement.getAttribute("data-theme") === "light";
+        document.documentElement.setAttribute("data-theme", isLight ? "dark" : "light");
+        themeBtn.innerText = isLight ? "Toggle Light Mode" : "Toggle Dark Mode";
+    });
+
+    const allBox = document.getElementById("all");
+    if (allBox) allBox.addEventListener("change", () =>
+        document.querySelectorAll(".pick").forEach(b => b.checked = allBox.checked));
+
+    const startBtn = document.getElementById("start");
+    const errEl = document.getElementById("error");
+    const LABEL = { queued: "Queued", running: "Generating...", ok: "Done", error: "Failed" };
+
+    function esc(s) { const d = document.createElement("div"); d.textContent = s || ""; return d.innerHTML; }
+
+    function render(st) {
+        document.getElementById("bar").style.width = (st.total ? (st.done / st.total) * 100 : 0) + "%";
+        document.getElementById("items").innerHTML = st.items.map(i =>
+            `<tr><td>${esc(i.host)}</td><td class="st-${i.state}">${LABEL[i.state] || i.state}</td>` +
+            `<td class="dim">${esc(i.message)}</td></tr>`).join("");
+    }
+
+    async function poll(job) {
+        let st;
+        try { st = await (await fetch(`/bulk/${job}`)).json(); }
+        catch (e) { setTimeout(() => poll(job), 3000); return; }
+        render(st);
+        if (st.state !== "finished") { setTimeout(() => poll(job), 2000); return; }
+        startBtn.disabled = false;
+        startBtn.textContent = "GENERATE SELECTED REPORTS";
+        if (st.zip) {
+            const a = document.getElementById("dl");
+            a.href = `/bulk/${job}/download`;
+            document.getElementById("dl-wrap").style.display = "block";
+            a.click();
+        }
+    }
+
+    startBtn.addEventListener("click", async () => {
+        errEl.textContent = "";
+        const period = document.getElementById("period").value.trim();
+        const sites = [...document.querySelectorAll("tr[data-host]")]
+            .filter(r => r.querySelector(".pick").checked)
+            .map(r => ({ host: r.dataset.host,
+                         sessions_curr: r.querySelector(".sessions").value.trim(),
+                         db_curr: r.querySelector(".db").value.trim() }));
+        if (!period) { errEl.textContent = "Enter the reporting period first."; return; }
+        if (!sites.length) { errEl.textContent = "Tick at least one site."; return; }
+
+        startBtn.disabled = true;
+        startBtn.textContent = "RUNNING - one site at a time, this can take a few minutes...";
+        document.getElementById("dl-wrap").style.display = "none";
+        document.getElementById("progress").style.display = "block";
+
+        const res = await fetch("/bulk", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ period, sites,
+                prepared_by: document.getElementById("prepared_by").value.trim(),
+                download_type: document.getElementById("download_type").value }) });
+        const d = await res.json();
+        if (!res.ok) {
+            errEl.textContent = d.error || "Could not start the batch.";
+            startBtn.disabled = false; startBtn.textContent = "GENERATE SELECTED REPORTS";
+            return;
+        }
+        poll(d.job);
+    });
+</script>
+</body>
+</html>

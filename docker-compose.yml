@@ -1,0 +1,18 @@
+services:
+  report:
+    build: .
+    container_name: maintenance-report
+    ports:
+      - "${PORT:-5000}:5000"
+    env_file: .env            # PAGESPEED_API_KEY, VT_API_KEY  (never baked into the image)
+    volumes:
+      - report_data:/data     # SQLite file lives here and survives rebuilds/restarts
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  report_data:

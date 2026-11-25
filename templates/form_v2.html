@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance Dashboard</title>
+    <style>
+        :root {
+            /* Dark Mode (Default) */
+            --bg-dark: #0f1710;
+            --card-bg: #1a241b;
+            --border-color: #2d3d2f;
+            --text-main: #e0e7e1;
+            --text-dim: #94a395;
+            --accent-green: #4ade80;
+            --accent-hover: #22c55e;
+            --input-bg: #243025;
+            --shadow: 0 4px 20px rgba(0,0,0,0.4);
+        }
+
+        [data-theme="light"] {
+            /* Soothing Green Light Mode */
+            --bg-dark: #f4f7f5;
+            --card-bg: #ffffff;
+            --border-color: #d1d9d2;
+            --text-main: #1b2e1d;
+            --text-dim: #5c705e;
+            --accent-green: #2d7a44;
+            --accent-hover: #1e522e;
+            --input-bg: #f9fbf9;
+            --shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .container { width: 100%; max-width: 900px; }
+
+        .header-flex {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        h2 { color: var(--accent-green); margin: 0; font-weight: 800; }
+
+        #theme-toggle {
+            padding: 8px 16px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: 0.2s;
+        }
+
+        #theme-toggle:hover, #bulk-link:hover { border-color: var(--accent-green); }
+
+        #bulk-link {
+            padding: 8px 16px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            border-radius: 30px;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            text-decoration: none;
+        }
+
+        h3 {
+            border-left: 4px solid var(--accent-green);
+            padding-left: 15px;
+            margin: 30px 0 20px 0;
+            font-size: 1rem;
+            color: var(--accent-green);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+        }
+
+        section {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            box-shadow: var(--shadow);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 10px;
+        }
+
+        label { display: block; margin-bottom: 8px; font-size: 0.8rem; color: var(--text-dim); font-weight: 600; }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            background: var(--input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-main);
+            box-sizing: border-box;
+            font-size: 0.9rem;
+        }
+
+        input:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: var(--accent-green);
+            box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.1);
+        }
+
+        /* Task Row Layout */
+        .task-row {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr 1.2fr;
+            gap: 10px;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        #site-status { margin-top: 12px; font-size: 0.8rem; min-height: 1em; color: var(--text-dim); }
+        #site-status.ok { color: var(--accent-green); }
+
+        /* Loader Overlay */
+        #loader-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+            backdrop-filter: blur(4px);
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid var(--border-color);
+            border-top: 4px solid var(--accent-green);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        button[type="submit"] {
+            width: 100%;
+            padding: 18px;
+            background: var(--accent-green);
+            color: #052e16;
+            border: none;
+            border-radius: 8px;
+            font-weight: 800;
+            font-size: 1rem;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: 0.3s;
+        }
+
+        /* Toast Notification */
+        #toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: var(--accent-green);
+            color: #052e16;
+            padding: 15px 25px;
+            border-radius: 8px;
+            font-weight: 700;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            display: none; /* Hidden by default */
+            transform: translateY(100px);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 10001;
+        }
+
+        #toast.show {
+            display: block;
+            transform: translateY(0);
+        }
+
+        button[type="submit"]:hover { background: var(--accent-hover); transform: translateY(-1px); }
+    </style>
+</head>
+<body>
+
+<div id="loader-overlay">
+    <div class="spinner"></div>
+    <div style="color: var(--accent-green); margin-top: 20px; font-weight: bold; letter-spacing: 2px;">FETCHING & GENERATING...</div>
+</div>
+
+<div class="container">
+    <div class="header-flex">
+        <h2>MAINTENANCE OPS</h2>
+        <div style="display:flex; gap:10px">
+            <a href="/bulk" id="bulk-link">Bulk reports</a>
+            <button id="theme-toggle">Toggle Light Mode</button>
+        </div>
+    </div>
+
+    <form id="reportForm" action="/generate" method="post">
+        
+        <section>
+            <h3>Client Details</h3>
+            <div class="form-grid">
+                <input name="client" placeholder="Client Name">
+                <input name="website" id="website" list="known-sites" autocomplete="off" placeholder="Website (example.com)">
+                <datalist id="known-sites"></datalist>
+                <input name="period" id="period" placeholder="Reporting Period (e.g. October 2026)">
+                <input name="prepared_by" placeholder="Prepared By">
+                <input name="allocated_hours" type="number" step="0.1" placeholder="Allocated Hours (Budget)">
+            </div>
+            
+            <div id="site-status"></div>
+
+            <div style="margin-top:15px">
+                <label>Data Mode</label>
+                <select name="data_mode" id="data_mode">
+                    <option value="auto">Auto Fetch (API)</option>
+                    <option value="manual">Manual Entry</option>
+                </select>
+            </div>
+        </section>
+
+        <section>
+            <h3>Maintenance Tasks</h3>
+            {% set tasks = ["CMS Core Update", "Plugin & Extension Review", "SSL Certificate Renewal", "Database Optimization", "Broken Link Audit", "Backup Verification", "Performance Tuning", "Uptime Monitoring Review", "Server Maintenance"] %}
+            {% for i in range(0,9) %}
+            <div class="task-row">
+                <span style="font-size: 0.85rem; font-weight: 500;">{{ tasks[i] }}</span>
+                <input name="est_{{i+1}}" placeholder="Est (hrs)">
+                <input name="act_{{i+1}}" placeholder="Act (hrs)">
+                <select name="status_{{i+1}}">
+                    <option value="completed">Completed</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="planned">Planned</option>
+                </select>
+            </div>
+            {% endfor %}
+        </section>
+
+        <section>
+            <h3>Performance Metrics</h3>
+            <div class="form-grid">
+                {% set labels = {"load": "Load Time", "lcp": "LCP", "cls": "CLS", "fid": "FID", "pagespeed": "PageSpeed", "broken": "Broken Links"} %}
+                {% for m in labels %}
+                <div>
+                    <label>{{ labels[m] }}</label>
+                    <div style="display: flex; gap: 5px;">
+                        <input name="{{m}}_prev" placeholder="Prev">
+                        <input name="{{m}}_curr" class="auto-field" placeholder="Curr">
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section>
+            <h3>Traffic & Database</h3>
+            <label>Monthly Organic Sessions</label>
+            <div class="form-grid" style="margin-bottom: 25px;">
+                <input name="sessions_prev" placeholder="Previous (e.g. 1200)">
+                <input name="sessions_curr" placeholder="Current (e.g. 1500)">
+            </div>
+
+            <label>Database Size (MB)</label>
+            <select id="db_mode" name="db_mode" style="margin-bottom: 15px;">
+                <option value="manual">Manual Entry</option>
+                <option value="fetch">Fetch using Credentials</option>
+            </select>
+
+            <div id="db_manual" class="form-grid">
+                <input name="db_prev" placeholder="Previous Size">
+                <input name="db_curr" placeholder="Current Size">
+            </div>
+
+            <div id="db_fetch" style="display:none;" class="form-grid">
+                <input name="db_host" placeholder="Host (localhost)">
+                <input name="db_port" placeholder="Port (3306)">
+                <input name="db_user" placeholder="Username">
+                <input name="db_pass" type="password" placeholder="Password">
+                <input name="db_name" placeholder="Database Name" style="grid-column: span 2;">
+            </div>
+        </section>
+
+        <section>
+            <h3>Additional Task <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text-dim)">(optional &mdash; leave Task Name blank and the row is left out of the report)</span></h3>
+            <div class="form-grid">
+                <input name="task_extra" placeholder="Task Name" style="grid-column: span 2;">
+                <input name="est_extra" placeholder="Estimate">
+                <input name="act_extra" placeholder="Actual">
+                <select name="status_extra" style="grid-column: span 2;">
+                    <option value="completed">Completed</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="planned">Planned</option>
+                </select>
+            </div>
+            <label style="margin-top:10px">Task Description</label>
+            <textarea name="desc_extra" rows="2"></textarea>
+        </section>
+
+        <section>
+            <h3>Additional Info & Carry Over</h3>
+            <div class="form-grid">
+                <div>
+                    <label>Backup Email</label>
+                    <input name="backup_email">
+                </div>
+                <div>
+                    <label>CMS Version</label>
+                    <input name="cms_version">
+                </div>
+            </div>
+
+            <label style="margin-top:15px">Carry Over (Tasks for Next Period)</label>
+            <textarea name="carry_over" rows="3"></textarea>
+
+            <label style="margin-top:15px">Client Notes</label>
+            <textarea name="client_notes" rows="3"></textarea>
+
+            <div class="form-grid" style="margin-top:20px">
+                <div>
+                    <label>Security Status</label>
+                    <select name="sec_vuln">
+                        <option value="clean">Clean</option>
+                        <option value="found">Issues Found</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Security Notes</label>
+                    <input name="sec_vuln_note">
+                </div>
+            </div>
+        </section>
+
+        <section style="border: 2px solid var(--accent-green);">
+            <div class="form-grid" style="align-items: end;">
+                <div>
+                    <label>Format</label>
+                    <select name="download_type">
+                        <option value="docx">DOCX</option>
+                        <option value="pdf">PDF</option>
+                    </select>
+                </div>
+                <button type="submit">GENERATE REPORT</button>
+            </div>
+        </section>
+    </form>
+</div>
+
+<div id="toast">✅ Report Generated Successfully!</div>
+
+<script>
+    const loader = document.getElementById('loader-overlay');
+    const reportForm = document.getElementById('reportForm');
+    const toast = document.getElementById('toast');
+
+    // Function to show success message
+    function showSuccess() {
+        loader.style.display = 'none';
+        toast.classList.add('show');
+        
+        // Hide toast after 4 seconds
+        setTimeout(() => {
+            toast.classList.remove('show');
+        }, 4000);
+    }
+
+    reportForm.onsubmit = function() {
+        loader.style.display = 'flex';
+        
+        // Because file downloads don't refresh the page, 
+        // we listen for the window regaining focus to assume the download started.
+        window.addEventListener('focus', function handler() {
+            showSuccess();
+            window.removeEventListener('focus', handler); // Clean up listener
+        }, { once: true });
+
+        // Backup: If the user doesn't leave the window, hide loader after 8s
+        setTimeout(() => {
+            if(loader.style.display === 'flex') {
+                showSuccess();
+            }
+        }, 8000);
+    };
+
+    // Theme, Auto-mode, and DB Toggle Logic (Keep your existing ones here)
+    const themeBtn = document.getElementById('theme-toggle');
+    themeBtn.addEventListener('click', () => {
+        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+        document.documentElement.setAttribute('data-theme', isLight ? 'dark' : 'light');
+        themeBtn.innerText = isLight ? 'Toggle Light Mode' : 'Toggle Dark Mode';
+    });
+
+    const modeSelect = document.getElementById("data_mode");
+    const autoFields = document.querySelectorAll(".auto-field");
+    function updateAutoFields() {
+        const isAuto = modeSelect.value === "auto";
+        autoFields.forEach(f => {
+            f.disabled = isAuto;
+            f.style.opacity = isAuto ? "0.4" : "1";
+        });
+    }
+    modeSelect.addEventListener("change", updateAutoFields);
+
+    const dbMode = document.getElementById("db_mode");
+    dbMode.addEventListener("change", () => {
+        document.getElementById("db_manual").style.display = (dbMode.value === "fetch") ? "none" : "grid";
+        document.getElementById("db_fetch").style.display = (dbMode.value === "fetch") ? "grid" : "none";
+    });
+
+    // ---------- Autofill from saved data (per domain) ----------
+    const DETAIL_FIELDS = ["client", "prepared_by", "allocated_hours", "backup_email", "cms_version"];
+    const PREV_FIELDS = ["load", "lcp", "cls", "fid", "pagespeed", "broken", "sessions", "db"].map(m => m + "_prev");
+    const EST_FIELDS = Array.from({length: 9}, (_, i) => "est_" + (i + 1));
+    const statusEl = document.getElementById("site-status");
+    let lastHost = "";
+    let lastFound = false;
+
+    function setField(name, val) {
+        const el = reportForm.elements[name];
+        if (el) el.value = (val === undefined || val === null) ? "" : val;
+    }
+
+    function setStatus(msg, ok) {
+        statusEl.textContent = msg;
+        statusEl.className = ok ? "ok" : "";
+    }
+
+    function clearAutofill() {
+        [...DETAIL_FIELDS, ...PREV_FIELDS, ...EST_FIELDS].forEach(n => setField(n, ""));
+    }
+
+    async function refreshSiteList() {
+        try {
+            const sites = await (await fetch("/api/sites")).json();
+            document.getElementById("known-sites").innerHTML =
+                sites.map(s => `<option value="${s.host}">${s.client || ""}</option>`).join("");
+        } catch (e) { /* autocomplete is optional */ }
+    }
+
+    // full = true when the domain changed (fill everything); false = only the period changed (refresh "previous")
+    async function loadSite(full) {
+        const host = reportForm.elements["website"].value.trim();
+        if (!host) { setStatus(""); return; }
+        const period = reportForm.elements["period"].value.trim();
+
+        let d;
+        try {
+            d = await (await fetch(`/api/site?host=${encodeURIComponent(host)}&period=${encodeURIComponent(period)}`)).json();
+        } catch (e) { setStatus("Could not reach the server for saved data."); return; }
+
+        if (full && host !== lastHost && lastFound) clearAutofill();   // don't leak the previous client's data
+        lastHost = host;
+        lastFound = !!d.found;
+
+        if (!d.found) {
+            setStatus("New domain \u2014 nothing saved yet. Fill it in once; it is remembered after you generate the report.");
+            return;
+        }
+
+        if (full) {
+            DETAIL_FIELDS.forEach(n => setField(n, d.details[n]));
+            EST_FIELDS.forEach((n, i) => setField(n, (d.est || {})[String(i + 1)] || ""));
+        }
+        PREV_FIELDS.forEach(n => setField(n, d.prev[n.replace("_prev", "")]));
+
+        setStatus(d.same_period
+            ? `Saved data loaded. "${d.last_period}" was already reported \u2014 re-running it keeps the same "previous" values.`
+            : `Saved data loaded. Last report: ${d.last_period || "n/a"} \u2014 its values are now the "Previous" column.`, true);
+    }
+
+    reportForm.elements["website"].addEventListener("change", () => loadSite(true));
+    reportForm.elements["period"].addEventListener("change", () => loadSite(false));
+
+    // Initialize the UI state on page load
+    updateAutoFields();
+    refreshSiteList();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,12 @@
+venv/
+__pycache__/
+*.pyc
+.env
+.git
+data/
+*.pdf
+*.docx
+!Updated_WEBSITE_MAINTENANCE_REPORT_with_placeholders.docx
+setup.bat
+setup.txt
+README.md
